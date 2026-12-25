@@ -37,7 +37,7 @@ Luego agrega la dependencia en el `pom.xml` de tu servicio:
 <dependency>
     <groupId>com.sse</groupId>
     <artifactId>sse-tool</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
 </dependency>
 ```
 
