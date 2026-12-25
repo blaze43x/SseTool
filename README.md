@@ -14,6 +14,8 @@ Librería utilitaria en Java 17 para centralizar el registro de suscriptores **S
   - Método utilitario `createDaemonScheduler(String threadNamePrefix, int poolSize)` para crear pools *daemon* compartidos.
 - **`SseReplayBuffer<T>`** (`com.sse.registry.SseReplayBuffer`):
   - Buffer circular en memoria para conservar los últimos `N` eventos y consultarlos con filtro opcional al conectar nuevos clientes.
+- **`SseEventDto<T>`** (`com.sse.dto.SseEventDto`):
+  - Envoltorio estándar (`type`, `source`, `data`) para emitir payloads SSE homogéneos mediante `SseEventDto.of(type, source, data)`.
 
 ## Requisitos
 
@@ -98,6 +100,13 @@ Al suscribir un cliente con filtro y *replay*:
 Predicate<MensajeDto> filtro = msg -> plataformas.isEmpty() || plataformas.contains(msg.getPlataforma());
 List<MensajeDto> previos = replayBuffer.recent(50, filtro);
 return registry.register(filtro, previos);
+```
+
+### 3. Envoltorio estándar con `SseEventDto<T>`
+
+```java
+SseEventDto<MiPayloadDto> evento = SseEventDto.of("ACTUALIZACION", "mi-servicio", payload);
+registry.broadcast(evento);
 ```
 
 ## Pruebas
