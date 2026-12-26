@@ -9,6 +9,7 @@ Librería utilitaria en Java 17 para centralizar el registro de suscriptores **S
   - Envío automático del evento inicial `"connected"` (`"ok"`), con soporte opcional para estado inicial o lista de *replay*.
   - Difusión (`broadcast`) segura por hilo, con extractor opcional de `id` de evento y filtrado por suscriptor mediante `Predicate<T>`.
   - *Heartbeats* periódicos (`: hb`) mediante `@PostConstruct` / `@PreDestroy`, con `ScheduledExecutorService` externo o uno interno *daemon*.
+  - Listener opcional `onLastDisconnect(Runnable)` que se ejecuta cuando se desconecta el último suscriptor activo.
 - **`SseProperties`** (`com.sse.config.SseProperties`):
   - Propiedades configurables (`eventName`, `sseTimeoutMs`, `heartbeatSeconds` con mínimo de `5 s`) compatibles con `@ConfigurationProperties` o `SseProperties.builder()`.
   - Método utilitario `createDaemonScheduler(String threadNamePrefix, int poolSize)` para crear pools *daemon* compartidos.
@@ -37,7 +38,7 @@ Luego agrega la dependencia en el `pom.xml` de tu servicio:
 <dependency>
     <groupId>com.sse</groupId>
     <artifactId>sse-tool</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
 </dependency>
 ```
 

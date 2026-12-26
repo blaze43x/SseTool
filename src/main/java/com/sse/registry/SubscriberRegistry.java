@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -37,6 +38,7 @@ public class SubscriberRegistry<T> {
     private final ScheduledExecutorService scheduler;
     private final boolean ownsScheduler;
     private final Set<Subscriber<T>> subscribers = ConcurrentHashMap.newKeySet();
+    private final List<Runnable> onLastDisconnectListeners = new CopyOnWriteArrayList<>();
 
     private volatile ScheduledFuture<?> heartbeatTask;
 
@@ -203,7 +205,7 @@ public class SubscriberRegistry<T> {
         Subscriber<T> subscriber = new Subscriber<>(emitter, effectiveFilter);
         subscribers.add(subscriber);
 
-        Runnable cleanup = () -> subscribers.remove(subscriber);
+        Runnable cleanup = () -> removeSubscriber(subscriber);
         emitter.onCompletion(cleanup);
         emitter.onTimeout(cleanup);
         emitter.onError(e -> cleanup.run());
@@ -232,6 +234,17 @@ public class SubscriberRegistry<T> {
             if (subscriber.filter().test(payload)) {
                 send(subscriber, event);
             }
+        }
+    }
+
+    /**
+     * Registra un listener que se ejecuta cuando se desconecta el ultimo suscriptor activo.
+     *
+     * @param listener Accion a ejecutar cuando {@link #count()} pasa a 0.
+     */
+    public void onLastDisconnect(Runnable listener) {
+        if (listener != null) {
+            onLastDisconnectListeners.add(listener);
         }
     }
 
@@ -277,16 +290,38 @@ public class SubscriberRegistry<T> {
         return builder;
     }
 
+    /**
+     * Envia un evento SSE a un suscriptor, eliminandolo si la operacion falla.
+     *
+     * @param subscriber Suscriptor destinatario.
+     * @param event      Evento a enviar.
+     */
     private void send(Subscriber<T> subscriber, SseEmitter.SseEventBuilder event) {
         synchronized (subscriber.emitter()) {
             try {
                 subscriber.emitter().send(event);
             } catch (IOException | IllegalStateException e) {
-                subscribers.remove(subscriber);
+                removeSubscriber(subscriber);
                 try {
                     subscriber.emitter().complete();
                 } catch (Exception ignored) {
                     // El cliente ya cerro la conexion
+                }
+            }
+        }
+    }
+
+    /**
+     * Elimina un suscriptor del registro.
+     *
+     * @param subscriber Suscriptor a eliminar.
+     */
+    private void removeSubscriber(Subscriber<T> subscriber) {
+        if (subscribers.remove(subscriber) && subscribers.isEmpty()) {
+            for (Runnable listener : onLastDisconnectListeners) {
+                try {
+                    listener.run();
+                } catch (Exception ignored) {
                 }
             }
         }

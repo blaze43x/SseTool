@@ -135,4 +135,28 @@ class SubscriberRegistryTest {
             external.shutdownNow();
         }
     }
+
+    @Test
+    void onLastDisconnectFiresOnlyWhenLastSubscriberLeaves() {
+        TestRegistry<String> registry = new TestRegistry<>("mp3service");
+        int[] calls = {0};
+        registry.onLastDisconnect(() -> calls[0]++);
+
+        registry.register();
+        registry.register();
+        assertEquals(2, registry.count());
+
+        RecordingEmitter first = registry.createdEmitters.get(0);
+        RecordingEmitter second = registry.createdEmitters.get(1);
+
+        first.failOnNextSend = true;
+        registry.broadcast("uno");
+        assertEquals(1, registry.count());
+        assertEquals(0, calls[0]);
+
+        second.failOnNextSend = true;
+        registry.broadcast("dos");
+        assertEquals(0, registry.count());
+        assertEquals(1, calls[0]);
+    }
 }
